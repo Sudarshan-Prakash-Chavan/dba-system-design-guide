@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Design for DBAs — 18 Core Concepts</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #111827;
+      --card-2: #0f172a;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --blue: #38bdf8;
+      --green: #10b981;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .title-wrap h1 { font-size: 1.25rem; font-weight: 700; }
+    .title-wrap p { font-size: 0.84rem; color: var(--muted); }
+    .progress-pill {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: var(--green);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 20px auto 0;
+      padding: 0 16px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    #search {
+      flex: 1;
+      min-width: 220px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    #search:focus { border-color: var(--accent); }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tab {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    .tab:hover { color: var(--text); border-color: #334155; }
+    .tab.active {
+      background: var(--accent);
+      color: #0b0f17;
+      border-color: var(--accent);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s;
+    }
+    .card.done { border-left: 3px solid var(--green); }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .card-num {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .card-title { font-size: 1.02rem; font-weight: 700; margin-top: 2px; }
+    .check-btn {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.74rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .check-btn.done {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: var(--green);
+      color: var(--green);
+    }
+    .card-desc { font-size: 0.86rem; color: #cbd5e1; }
+
+    .engine-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .engine-row strong { color: var(--blue); }
+
+    pre {
+      background: #070a10;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      padding: 10px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: #f8fafc;
+      position: relative;
+    }
+    .copy-btn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: none;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      padding: 3px 7px;
+      cursor: pointer;
+      align-self: flex-end;
+    }
+    .copy-btn:hover { background: #334155; }
+
+    .resources {
+      margin-top: 28px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .resources h2 { font-size: 1.05rem; margin-bottom: 10px; color: var(--accent); }
+    .resources ul { list-style: none; display: grid; gap: 8px; }
+    .resources a { color: var(--blue); text-decoration: none; font-size: 0.88rem; }
+    .resources a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="title-wrap">
+      <h1>System Design for DBAs</h1>
+      <p>18 Core Concepts translated for PostgreSQL · MySQL · MSSQL</p>
+    </div>
+    <div class="progress-pill" id="progress-pill">Studied: 0 / 18</div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="controls">
+    <input id="search" type="text" placeholder="Search concepts (e.g. sharding, replication, lock, cache)..." />
+    <div class="tabs" id="engine-tabs">
+      <button class="tab active" data-engine="all">All Engines</button>
+      <button class="tab" data-engine="pg">PostgreSQL</button>
+      <button class="tab" data-engine="mysql">MySQL</button>
+      <button class="tab" data-engine="mssql">MSSQL</button>
+    </div>
+  </div>
+
+  <div class="grid" id="cards-grid"></div>
+
+  <section class="resources">
+    <h2>Official Docs & Study Materials</h2>
+    <ul>
+      <li>• <a href="https://www.postgresql.org/docs/current/high-availability.html" target="_blank" rel="noopener">PostgreSQL Docs — High Availability, Load Balancing & Replication</a></li>
+      <li>• <a href="https://www.postgresql.org/docs/current/runtime-config-replication.html" target="_blank" rel="noopener">PostgreSQL Docs — Replication Runtime Configuration</a></li>
+      <li>• <a href="https://dev.mysql.com/doc/en/group-replication.html" target="_blank" rel="noopener">MySQL Reference Manual — Group Replication & InnoDB Cluster</a></li>
+      <li>• <a href="https://learn.microsoft.com/en-us/sql/database-engine/availability-groups/windows/overview-of-always-on-availability-groups-sql-server" target="_blank" rel="noopener">Microsoft Learn — SQL Server Always On Availability Groups</a></li>
+      <li>• <a href="https://www.sqlservercentral.com/articles/setting-up-basic-always-on-availability-groups-in-sql-server-standard" target="_blank" rel="noopener">SQLServerCentral — Basic Always On Availability Groups Guide</a></li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const CONCEPTS = [
+  {
+    id: 1, title: 'Load Balancing',
+    desc: 'Spread read queries across replicas and pool connections so the DB never exhausts worker threads or RAM.',
+    pg: 'PgBouncer (pooling) + HAProxy / pgpool-II',
+    mysql: 'ProxySQL / MySQL Router',
+    mssql: 'Always On AG Read-Only Routing',
+    sqlLabel: 'MSSQL Read-Only Routing',
+    sql: "ALTER AVAILABILITY GROUP [AG_Prod]\nMODIFY REPLICA ON N'SQL_Node2'\nWITH (SECONDARY_ROLE (READ_ONLY_ROUTING_URL = N'TCP://sql2.corp.local:1433'));"
+  },
+  {
+    id: 2, title: 'Caching',
+    desc: 'Offload hot reads from disk/buffer pool into RAM (Redis / Memcached) to reduce CPU and IOPS. Tune native DB memory first.',
+    pg: 'Tune shared_buffers + effective_cache_size before Redis',
+    mysql: 'Tune innodb_buffer_pool_size (often 60–75% RAM on dedicated hosts)',
+    mssql: 'Tune max server memory (leave OS headroom)',
+    sqlLabel: 'PostgreSQL Buffer Check',
+    sql: "SHOW shared_buffers;\nSHOW effective_cache_size;"
+  },
+  {
+    id: 3, title: 'CDN (Content Delivery Network)',
+    desc: 'Keep large BLOBs (PDFs, images, videos) out of relational tables so backups, WAL/binlogs, and buffer pools stay fast.',
+    pg: 'Store S3/CloudFront URL in TEXT column instead of BYTEA',
+    mysql: 'Store object URL in VARCHAR instead of LONGBLOB',
+    mssql: 'Store Azure Blob/CDN URL instead of VARBINARY(MAX)',
+    sqlLabel: 'Schema Pattern',
+    sql: "CREATE TABLE documents (\n  id BIGINT PRIMARY KEY,\n  cdn_url VARCHAR(512) NOT NULL,\n  content_type VARCHAR(100)\n);"
+  },
+  {
+    id: 4, title: 'API Gateway',
+    desc: 'Front door for authentication, TLS termination, and routing—blocking invalid traffic before it hits DB connections.',
+    pg: 'Protects Postgres max_connections from unauthenticated bursts',
+    mysql: 'Reduces failed handshake overhead on mysqld',
+    mssql: 'Shields SQL Server login pool from brute-force spikes',
+    sqlLabel: 'No SQL Needed',
+    sql: "-- Configured at AWS API Gateway / Kong / NGINX layer"
+  },
+  {
+    id: 5, title: 'Microservices',
+    desc: 'Database-per-service architecture gives independent scaling and failure isolation, but eliminates cross-service JOINs.',
+    pg: 'Separate schemas/instances + logical replication for sync',
+    mysql: 'Separate InnoDB instances per bounded context',
+    mssql: 'Separate databases/AGs; use events instead of cross-DB joins',
+    sqlLabel: 'Isolation Concept',
+    sql: "-- Avoid cross-service joins; sync state via events or APIs"
+  },
+  {
+    id: 6, title: 'Monolithic Architecture',
+    desc: 'Single shared database makes ACID transactions, backups, and schema migrations simpler, but risks lock contention.',
+    pg: 'Full ACID JOINs across all tables in one cluster',
+    mysql: 'Single InnoDB transaction boundary',
+    mssql: 'Single backup/PITR timeline across all modules',
+    sqlLabel: 'Single ACID Transaction',
+    sql: "BEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE id = 1;\nINSERT INTO ledger (account_id, delta) VALUES (1, -100);\nCOMMIT;"
+  },
+  {
+    id: 7, title: 'Database Sharding',
+    desc: 'Split massive tables across separate servers by a shard key (e.g., tenant_id) when one primary cannot hold the write load.',
+    pg: 'Declarative partitioning (single node) or Citus (multi-node)',
+    mysql: 'InnoDB RANGE/HASH partitioning or Vitess',
+    mssql: 'Partition Functions + Schemes or federated shard map',
+    sqlLabel: 'PostgreSQL Range Partitioning',
+    sql: "CREATE TABLE orders (\n  order_id BIGINT NOT NULL,\n  created_at DATE NOT NULL\n) PARTITION BY RANGE (created_at);\n\nCREATE TABLE orders_2026_01 PARTITION OF orders\n  FOR VALUES FROM ('2026-01-01') TO ('2026-02-01');"
+  },
+  {
+    id: 8, title: 'Replication',
+    desc: 'Copy changes from Primary to Replicas for High Availability (HA), Disaster Recovery (DR), and read scaling.',
+    pg: 'Streaming (WAL) & Logical Replication',
+    mysql: 'Async, Semi-Sync, & Group Replication (InnoDB Cluster)',
+    mssql: 'Always On AG (Sync-commit for HA, Async for DR)',
+    sqlLabel: 'Check Lag (PostgreSQL / MySQL / MSSQL)',
+    sql: "-- Postgres:\nSELECT client_addr, state, replay_lag FROM pg_stat_replication;\n-- MySQL:\nSHOW REPLICA STATUS\\G\n-- MSSQL:\nSELECT synchronization_state_desc, redo_queue_size FROM sys.dm_hadr_database_replica_states;"
+  },
+  {
+    id: 9, title: 'Data Consistency Models',
+    desc: 'Choose between strong consistency (read-your-writes on primary) and eventual consistency (stale reads allowed on replicas).',
+    pg: 'synchronous_commit = on / remote_apply',
+    mysql: 'Semi-sync replication + group_replication_consistency',
+    mssql: 'AVAILABILITY_MODE = SYNCHRONOUS_COMMIT',
+    sqlLabel: 'PostgreSQL Sync Commit',
+    sql: "SET synchronous_commit = remote_apply;"
+  },
+  {
+    id: 10, title: 'Message Queues',
+    desc: 'Buffer heavy asynchronous writes (Kafka, RabbitMQ, SQS) so burst traffic does not overwhelm DB row locks.',
+    pg: 'Transactional Outbox + Debezium (logical replication)',
+    mysql: 'Transactional Outbox + Binlog CDC',
+    mssql: 'SQL Server Service Broker or Outbox + CDC',
+    sqlLabel: 'Outbox Table Pattern',
+    sql: "CREATE TABLE outbox_events (\n  id BIGINT PRIMARY KEY,\n  topic VARCHAR(100),\n  payload JSONB,\n  published BOOLEAN DEFAULT FALSE\n);"
+  },
+  {
+    id: 11, title: 'Rate Limiting',
+    desc: 'Cap requests per user/IP at the proxy or API Gateway using token-bucket or sliding-window algorithms to protect the DB.',
+    pg: 'Prevents runaway batch jobs from saturating IOPS',
+    mysql: 'Caps concurrent expensive SELECT queries',
+    mssql: 'Pair with Resource Governor for workload isolation',
+    sqlLabel: 'MSSQL Resource Governor',
+    sql: "-- Limit CPU/memory per app login using Resource Governor pools"
+  },
+  {
+    id: 12, title: 'Consistent Hashing',
+    desc: 'Maps keys and shard/cache nodes onto a hash ring so adding or removing a node only moves ~1/N keys instead of rehashing everything.',
+    pg: 'Used by sharding routers & Redis clusters in front of PG',
+    mysql: 'Used by Vitess / distributed cache routing',
+    mssql: 'Used by custom shard-map routing layers',
+    sqlLabel: 'Ring Routing Concept',
+    sql: "-- hash(tenant_id) maps to nearest clockwise node on the ring"
+  },
+  {
+    id: 13, title: 'CAP Theorem',
+    desc: 'During a network partition (P), distributed systems trade off between Consistency (C) and Availability (A).',
+    pg: 'Sync standby favors C; async replica favors A',
+    mysql: 'Group Replication favors C via quorum',
+    mssql: 'Always On AG uses WSFC quorum to avoid split-brain',
+    sqlLabel: 'DBA Takeaway',
+    sql: "-- Always configure quorum/fencing to prevent dual-primary split-brain."
+  },
+  {
+    id: 14, title: 'Horizontal Scaling',
+    desc: 'Scale out by adding more read replicas or shard nodes. Higher operational complexity, but near-linear capacity.',
+    pg: 'Add read replicas or shard via Citus',
+    mysql: 'Add InnoDB read replicas or Vitess shards',
+    mssql: 'Add AG readable secondaries',
+    sqlLabel: 'Pattern',
+    sql: "-- Route SELECTs to replicas; keep INSERT/UPDATE on primary"
+  },
+  {
+    id: 15, title: 'Vertical Scaling',
+    desc: 'Scale up by adding CPU, RAM, and faster NVMe/io2 storage to a single server. Simple, but hits hardware/cost ceilings.',
+    pg: 'Increase instance class + tune shared_buffers & work_mem',
+    mysql: 'Increase instance class + innodb_buffer_pool_size',
+    mssql: 'Increase vCPUs, RAM, and tempdb NVMe throughput',
+    sqlLabel: 'Quick Rule',
+    sql: "-- Usually the fastest fix for temporary CPU/RAM bottlenecks."
+  },
+  {
+    id: 16, title: 'Fault Tolerance',
+    desc: 'Survive node, disk, or AZ failure using Multi-AZ failover, automated backups, Point-in-Time Recovery (PITR), and restore drills.',
+    pg: 'WAL archiving + Patroni/RDS Multi-AZ',
+    mysql: 'Binlog PITR + InnoDB Cluster auto-failover',
+    mssql: 'Full + Diff + Transaction Log backups + Always On AG',
+    sqlLabel: 'Restore Drill Reminder',
+    sql: "-- An untested backup is not a backup. Automate regular restore tests."
+  },
+  {
+    id: 17, title: 'Circuit Breaker',
+    desc: 'When a DB stalls on locks or latency, apps fail fast or serve cached fallbacks instead of hammering it with retry storms.',
+    pg: 'Combine with statement_timeout and lock_timeout',
+    mysql: 'Combine with max_execution_time',
+    mssql: 'Combine with SET LOCK_TIMEOUT in app connections',
+    sqlLabel: 'Safety Timeouts',
+    sql: "-- Postgres:\nSET statement_timeout = '5s';\nSET lock_timeout = '2s';\n-- MSSQL:\nSET LOCK_TIMEOUT 2000;"
+  },
+  {
+    id: 18, title: 'Event-Driven Architecture',
+    desc: 'Services publish domain events (e.g., OrderPlaced) to an event bus so downstream consumers update asynchronously.',
+    pg: 'Logical decoding / Debezium CDC stream',
+    mysql: 'Row-based binlog CDC stream',
+    mssql: 'SQL Server Change Data Capture (CDC)',
+    sqlLabel: 'PostgreSQL Replication Slot',
+    sql: "SELECT slot_name, slot_type, active\nFROM pg_replication_slots;"
+  }
+];
+
+let activeEngine = 'all';
+let studied = JSON.parse(localStorage.getItem('dba_sd_studied') || '{}');
+
+const gridEl = document.getElementById('cards-grid');
+const searchEl = document.getElementById('search');
+const progressEl = document.getElementById('progress-pill');
+
+function updateProgress() {
+  const count = Object.values(studied).filter(Boolean).length;
+  progressEl.textContent = `Studied: ${count} /${CONCEPTS.length}`;
+}
+
+function toggleDone(id) {
+  studied[id] = !studied[id];
+  localStorage.setItem('dba_sd_studied', JSON.stringify(studied));
+  render();
+}
+
+function copySql(btn, text) {
+  navigator.clipboard.writeText(text).then(() => {
+    const old = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = old, 1200);
+  });
+}
+
+function render() {
+  const q = searchEl.value.trim().toLowerCase();
+  const filtered = CONCEPTS.filter(c =>
+    c.title.toLowerCase().includes(q) ||
+    c.desc.toLowerCase().includes(q) ||
+    c.pg.toLowerCase().includes(q) ||
+    c.mysql.toLowerCase().includes(q) ||
+    c.mssql.toLowerCase().includes(q)
+  );
+
+  gridEl.innerHTML = filtered.map(c => {
+    const isDone = !!studied[c.id];
+    const rows = [];
+    if (activeEngine === 'all' || activeEngine === 'pg') rows.push(`<div class="engine-row"><strong>PostgreSQL:</strong> ${c.pg}</div>`);
+    if (activeEngine === 'all' || activeEngine === 'mysql') rows.push(`<div class="engine-row"><strong>MySQL:</strong> ${c.mysql}</div>`);
+    if (activeEngine === 'all' || activeEngine === 'mssql') rows.push(`<div class="engine-row"><strong>MSSQL:</strong> ${c.mssql}</div>`);
+
+    return `
+      <article class="card ${isDone ? 'done' : ''}">
+        <div class="card-head">
+          <div>
+            <div class="card-num">Concept #${c.id}</div>
+            <div class="card-title">${c.title}</div>
+          </div>
+          <button class="check-btn ${isDone ? 'done' : ''}" onclick="toggleDone(${c.id})">
+            ${isDone ? '✓ Done' : 'Mark Done'}
+          </button>
+        </div>
+        <p class="card-desc">${c.desc}</p>
+        <div class="engine-box">${rows.join('')}</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.74rem; color:var(--muted);">
+          <span>${c.sqlLabel}</span>
+          <button class="copy-btn" onclick='copySql(this, ${JSON.stringify(c.sql)})'>Copy</button>
+        </div>
+        <pre>${c.sql.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+      </article>
+    `;
+  }).join('');
+
+  updateProgress();
+}
+
+searchEl.addEventListener('input', render);
+
+document.getElementById('engine-tabs').addEventListener('click', (e) => {
+  if (!e.target.classList.contains('tab')) return;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  e.target.classList.add('active');
+  activeEngine = e.target.dataset.engine;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
